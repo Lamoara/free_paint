@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=free_paint
+Comment=Programa de dibujo sencillo
+Exec=free_paint
+Icon=io.github.lamoara.freepaint
+Categories=Graphics;2DGraphics;RasterGraphics;
+StartupWMClass=free_paint
+Terminal=false

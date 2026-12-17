@@ -1,0 +1,46 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-22.04 # glibc antigua: la AppImage funciona en más distribuciones
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup update stable && rustup default stable
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf file xdg-utils
+      - run: npm ci
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: npx tauri build
+      - run: |
+          mkdir salida
+          cp src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/deb/*.deb salida/
+          cp src-tauri/target/release/free_paint salida/
+      - uses: actions/upload-artifact@v4
+        with: { name: paquetes, path: salida }
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: paquetes, path: salida }
+      - run: |
+          sudo apt-get update && sudo apt-get install -y flatpak
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//50
+          flatpak/crear.sh salida/free_paint "salida/free_paint_${GITHUB_REF_NAME#v}_x86_64.flatpak"
+          rm salida/free_paint
+          (cd salida && sha256sum * > ../SHA256SUMS)
+      - run: gh release create "$GITHUB_REF_NAME" --draft --title "free_paint ${GITHUB_REF_NAME#v}" --notes-file docs/notas.md salida/* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

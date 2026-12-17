@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>free_paint</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <button id="nuevo">Nuevo</button>
+  <button id="insertar" title="Ctrl+O">Insertar imagen</button>
+  <input id="archivo" type="file" accept="image/*" hidden>
+  <span class="sep"></span>
+  <button id="deshacer" title="Ctrl+Z">Deshacer</button>
+  <button id="rehacer" title="Ctrl+Mayús+Z">Rehacer</button>
+  <span id="medidas"></span>
+  <select id="formato" aria-label="Formato de exportación">
+    <option value="png">PNG</option>
+    <option value="jpg">JPG</option>
+    <option value="webp">WebP</option>
+    <option value="bmp">BMP</option>
+  </select>
+  <button id="exportar" class="fuerte" title="Ctrl+S">Exportar</button>
+</header>
+
+<main id="mesa">
+  <div id="hoja">
+    <canvas id="lienzo"></canvas>
+    <canvas id="previa"></canvas>
+    <div id="flotante" hidden>
+      <img id="flotanteImg" alt="Imagen sin colocar" draggable="false">
+      <i data-asa="nw"></i><i data-asa="ne"></i><i data-asa="sw"></i><i data-asa="se"></i>
+    </div>
+  </div>
+  <div id="acciones" hidden>
+    <span>Mueve la imagen o estira una esquina</span>
+    <button id="colocar" class="fuerte" title="Intro">Colocar</button>
+    <button id="descartar" title="Esc">Descartar</button>
+  </div>
+  <div id="soltar" hidden>Suelta la imagen en el lienzo</div>
+  <div id="aviso" role="status" hidden></div>
+</main>
+
+<footer>
+  <div class="herramientas" role="group" aria-label="Herramientas">
+    <button data-h="pincel" title="Pincel (B)"><svg viewBox="0 0 24 24"><path d="M20 3 10.5 12.5M4 20c3.5.5 6.500-.5 6.500-3.500A2.800 2.800 0 0 0 7.700 13.700C5 13.700 6 17.500 4 20Z"/></svg>Pincel</button>
+    <button data-h="goma" title="Goma (E)"><svg viewBox="0 0 24 24"><path d="m4 14 9-9 7 7-8 8H8l-4-4Zm4.500-4.500 7 7M12 20h8"/></svg>Goma</button>
+    <button data-h="linea" title="Línea (L)"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/></svg>Línea</button>
+    <button data-h="rect" title="Cuadrado (R)"><svg viewBox="0 0 24 24"><path d="M4.500 4.500h15v15h-15z"/></svg>Cuadrado</button>
+    <button data-h="elipse" title="Círculo (C)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>Círculo</button>
+  </div>
+
+  <div class="trazo">
+    <label for="grosor">Grosor <output id="grosorTxt"></output></label>
+    <input id="grosor" type="range" min="1" max="120" value="8">
+    <label class="check"><input id="relleno" type="checkbox"> Rellenar formas</label>
+    <small>Mayús: proporción exacta</small>
+  </div>
+
+  <div class="mezcla">
+    <div class="canal"><label for="r">R</label><input id="r" type="range" min="0" max="255"><input id="rn" type="number" min="0" max="255" aria-label="Valor de rojo"></div>
+    <div class="canal"><label for="g">G</label><input id="g" type="range" min="0" max="255"><input id="gn" type="number" min="0" max="255" aria-label="Valor de verde"></div>
+    <div class="canal"><label for="b">B</label><input id="b" type="range" min="0" max="255"><input id="bn" type="number" min="0" max="255" aria-label="Valor de azul"></div>
+  </div>
+
+  <div class="resultado">
+    <div id="muestra"><input id="hex" aria-label="Color hexadecimal" maxlength="7" spellcheck="false"></div>
+    <div id="botes" role="group" aria-label="Colores básicos"></div>
+  </div>
+</footer>
+
+<dialog id="dlgNuevo">
+  <form method="dialog">
+    <h2>Lienzo nuevo</h2>
+    <div class="campos">
+      <label>Ancho (px)<input id="nAncho" type="number" min="1" max="6000" required></label>
+      <label>Alto (px)<input id="nAlto" type="number" min="1" max="6000" required></label>
+    </div>
+    <p>Puedes recuperar el dibujo actual con Deshacer.</p>
+    <menu><button value="" formnovalidate>Cancelar</button><button value="ok" class="fuerte">Crear lienzo</button></menu>
+  </form>
+</dialog>
+<dialog id="dlgCerrar">
+  <form method="dialog">
+    <h2>Hay cambios sin exportar</h2>
+    <p>Si cierras ahora, se pierden.</p>
+    <menu><button value="cerrar">Cerrar sin exportar</button><button value="" class="fuerte" autofocus>Seguir dibujando</button></menu>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,89 @@
+/* Entorno gris neutro para no alterar la percepción del color.
+   El único acento de la interfaz es el color que se está mezclando (--pintura). */
+:root {
+  --mesa: #85888a;
+  --bandeja: #e4e6e7;
+  --hueco: #d0d3d5;
+  --borde: #72777a;
+  --tinta: #1d2123;
+  --pintura: #e1323c;
+  --sobre: #fff;
+  font: 14px/1.35 system-ui, sans-serif;
+  color: var(--tinta);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--bandeja); user-select: none; -webkit-user-select: none; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { border: 0; background: none; border-radius: 6px; padding: 7px 12px; }
+button:hover:not(:disabled) { background: var(--hueco); }
+button:disabled { opacity: .4; }
+button.fuerte { background: var(--tinta); color: #fff; }
+button.fuerte:hover:not(:disabled) { background: #40474a; }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+header { display: flex; align-items: center; gap: 4px; padding: 7px 12px; }
+.sep { width: 20px; }
+#medidas { margin-left: auto; margin-right: 14px; font-variant-numeric: tabular-nums; }
+select { height: 33px; padding: 0 8px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; margin-right: 4px; }
+
+#mesa { position: relative; background: var(--mesa); overflow: hidden; touch-action: none; cursor: crosshair; }
+#hoja { position: absolute; background: #fff; box-shadow: 0 2px 14px #0005; }
+#hoja canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#flotante { position: absolute; cursor: move; outline: 1px solid #fff; box-shadow: 0 0 0 2px var(--tinta); }
+#flotante img { width: 100%; height: 100%; display: block; pointer-events: none; }
+#flotante i { position: absolute; width: 16px; height: 16px; margin: -8px; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
+[data-asa=nw] { left: 0; top: 0; cursor: nwse-resize; }
+[data-asa=ne] { left: 100%; top: 0; cursor: nesw-resize; }
+[data-asa=sw] { left: 0; top: 100%; cursor: nesw-resize; }
+[data-asa=se] { left: 100%; top: 100%; cursor: nwse-resize; }
+#acciones, #aviso { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: 90%; display: flex; align-items: center; gap: 6px; padding: 7px 7px 7px 14px; background: var(--bandeja); border-radius: 8px; box-shadow: 0 2px 12px #0005; cursor: default; white-space: nowrap; }
+#acciones span { margin-right: 8px; }
+#aviso { bottom: auto; top: 16px; padding: 9px 14px; overflow-wrap: anywhere; white-space: normal; pointer-events: none; }
+#soltar { position: absolute; inset: 14px; display: grid; place-items: center; font-size: 24px; font-weight: 600; color: #fff; background: #1d2123b8; border: 3px dashed #fff; border-radius: 12px; pointer-events: none; }
+
+footer { display: grid; grid-template-columns: auto 165px minmax(220px, 1fr) auto; gap: 26px; align-items: center; padding: 12px 16px; }
+.herramientas { display: flex; gap: 2px; }
+.herramientas button { width: 68px; height: 92px; padding: 0; display: grid; place-content: center; justify-items: center; gap: 8px; font-size: 13px; }
+.herramientas svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
+.herramientas [aria-pressed=true], .herramientas [aria-pressed=true]:hover { background: var(--pintura); color: var(--sobre); box-shadow: inset 0 0 0 1px #0004; }
+
+.trazo { display: grid; gap: 7px; }
+.trazo label { display: flex; justify-content: space-between; }
+.trazo .check { justify-content: flex-start; align-items: center; gap: 7px; }
+.trazo small { font-size: 12px; color: #4d5457; }
+.trazo input[type=checkbox] { accent-color: var(--tinta); width: 16px; height: 16px; margin: 0; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 24px; margin: 0; background: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--pista, #8d9396); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; border: 2px solid var(--tinta); }
+
+/* Cada pista muestra el color que saldría al mover ese canal. */
+.mezcla { display: grid; gap: 6px; }
+.canal { display: grid; grid-template-columns: 14px 1fr 58px; gap: 10px; align-items: center; font-weight: 600; }
+.canal input[type=range] { height: 28px; }
+.canal input[type=range]::-webkit-slider-runnable-track { height: 22px; border-radius: 11px; box-shadow: inset 0 0 0 1px #0005; }
+.canal input[type=range]::-webkit-slider-thumb { width: 14px; height: 28px; margin-top: -3px; border-radius: 7px; }
+input[type=number] { width: 100%; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 5px; background: #fff; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+
+.resultado { display: flex; gap: 12px; }
+#muestra { width: 112px; height: 94px; border-radius: 10px; background: var(--pintura); box-shadow: inset 0 0 0 1px #0004; display: flex; align-items: flex-end; }
+#hex { width: 100%; border: 0; background: none; color: var(--sobre); padding: 8px 10px; font-weight: 600; border-radius: 10px; user-select: text; -webkit-user-select: text; }
+#hex:focus-visible { outline-color: var(--sobre); outline-offset: -4px; }
+#botes { display: grid; grid-template-columns: repeat(4, 28px); gap: 5px; }
+#botes button { width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px #0005; }
+#botes button:hover { background: var(--c); transform: scale(1.120); }
+
+dialog { border: 0; border-radius: 12px; padding: 22px; width: 350px; color: inherit; background: var(--bandeja); box-shadow: 0 10px 50px #0007; }
+dialog::backdrop { background: #1d212380; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+dialog p { margin: 12px 0 0; }
+menu { display: flex; justify-content: flex-end; gap: 6px; margin: 20px 0 0; padding: 0; }
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.campos input { margin-top: 4px; padding: 7px; }
+
+@media (max-width: 1120px) {
+  footer { gap: 16px; grid-template-columns: auto 145px minmax(160px, 1fr) auto; }
+  .herramientas button { width: 58px; font-size: 12px; }
+  #muestra { width: 88px; }
+}
