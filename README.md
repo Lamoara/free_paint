@@ -1,15 +1,15 @@
-# free_paint
+# Free Paint
 
 Programa de dibujo sencillo hecho con Tauri 2: pincel, goma, líneas, cuadrados, círculos, color RGB, imágenes arrastrables y exportación a PNG, JPG, WebP y BMP.
 
-![Ventana de free_paint con varias formas dibujadas](docs/captura.jpg)
+![Ventana de Free Paint con varias formas dibujadas](docs/captura.jpg)
 
 ## Instalar
 
 Descarga la AppImage, el Flatpak o el .deb desde [Releases](https://github.com/Lamoara/free_paint/releases/latest).
 
-    chmod +x free_paint_*.AppImage && ./free_paint_*.AppImage
-    flatpak install --user ./free_paint_*.flatpak
+    chmod +x Free-Paint_*.AppImage && ./Free-Paint_*.AppImage
+    flatpak install --user ./Free-Paint_*.flatpak
 
 ## Atajos
 

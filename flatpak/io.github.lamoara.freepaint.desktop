@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=free_paint
+Name=Free Paint
 Comment=Programa de dibujo sencillo
 Exec=free_paint
 Icon=io.github.lamoara.freepaint

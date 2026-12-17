@@ -21,7 +21,9 @@ jobs:
       - run: npx tauri build
       - run: |
           mkdir salida
-          cp src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/deb/*.deb salida/
+          v=${GITHUB_REF_NAME#v}
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "salida/Free-Paint_${v}_x86_64.AppImage"
+          cp src-tauri/target/release/bundle/deb/*.deb "salida/Free-Paint_${v}_amd64.deb"
           cp src-tauri/target/release/free_paint salida/
       - uses: actions/upload-artifact@v4
         with: { name: paquetes, path: salida }
@@ -38,9 +40,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y flatpak
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub org.gnome.Platform//50
-          flatpak/crear.sh salida/free_paint "salida/free_paint_${GITHUB_REF_NAME#v}_x86_64.flatpak"
+          flatpak/crear.sh salida/free_paint "salida/Free-Paint_${GITHUB_REF_NAME#v}_x86_64.flatpak"
           rm salida/free_paint
           (cd salida && sha256sum * > ../SHA256SUMS)
-      - run: gh release create "$GITHUB_REF_NAME" --draft --title "free_paint ${GITHUB_REF_NAME#v}" --notes-file docs/notas.md salida/* SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" --draft --title "Free Paint ${GITHUB_REF_NAME#v}" --notes-file docs/notas.md salida/* SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}

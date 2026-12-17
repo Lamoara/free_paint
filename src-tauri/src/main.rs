@@ -107,7 +107,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![exportar, leer_imagen])
         .run(tauri::generate_context!())
-        .expect("no se pudo iniciar free_paint");
+        .expect("no se pudo iniciar Free Paint");
 }
 
 #[cfg(test)]
