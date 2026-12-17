@@ -800,6 +800,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "free_paint"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3115,16 +3125,6 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml",
-]
-
-[[package]]
-name = "free_paint"
-version = "0.1.0"
-dependencies = [
- "image",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
 ]
 
 [[package]]
