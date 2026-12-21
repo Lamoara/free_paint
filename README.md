@@ -1,6 +1,6 @@
 # Free Paint
 
-Programa de dibujo sencillo hecho con Tauri 2: pincel, goma, líneas, cuadrados, círculos, color RGB, imágenes arrastrables y exportación a PNG, JPG, WebP y BMP.
+Programa de dibujo sencillo hecho con Tauri 2: pincel, goma, líneas, cuadrados, círculos, selección con rectángulo o lazo, color RGB, imágenes arrastrables y exportación a PNG, JPG, WebP y BMP.
 
 ![Ventana de Free Paint con varias formas dibujadas](docs/captura.jpg)
 
@@ -16,6 +16,9 @@ Descarga la AppImage, el Flatpak o el .deb desde [Releases](https://github.com/L
 | Atajo | Acción |
 |---|---|
 | B, E, L, R, C | Pincel, goma, línea, cuadrado, círculo |
+| S, A | Selección rectangular, lazo |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copiar, cortar, pegar |
+| Supr, Ctrl+A | Borrar la selección, seleccionar todo |
 | Mayús al dibujar | Cuadrado o círculo exactos, línea cada 45° |
 | Ctrl+Z, Ctrl+Mayús+Z | Deshacer, rehacer |
 | Ctrl+O, Ctrl+V | Insertar o pegar imagen |

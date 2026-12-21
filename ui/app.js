@@ -12,7 +12,9 @@ let herramienta = 'pincel';
 let color = [225, 50, 60];
 let escala = 1;
 let trazo = null;      // gesto de dibujo en curso
-let flotante = null;   // imagen sin colocar: { img, url, x, y, w, h }
+let flotante = null;   // contenido sin colocar (imagen, selección movida o pegado): { x, y, w, h, levantado, texto }
+let seleccion = null;  // { path, x, y, w, h } en píxeles del lienzo
+let portapapeles = null; // { lienzo, x, y, bytes, fuera }
 let pasado = [], futuro = [];
 let sinExportar = false;
 
@@ -82,6 +84,7 @@ function encajar() {
     left: Math.round((W - w) / 2) + 'px', top: Math.round((H - h) / 2) + 'px',
   });
   pintarFlotante();
+  pintarSeleccion();
 }
 function refrescarHistorial() {
   $('deshacer').disabled = !pasado.length && !flotante;
@@ -100,6 +103,7 @@ function viajar(de, a) {
   if (trazo) return;
   if (flotante) return descartar();
   const f = de.pop();
+  quitarSeleccion();
   if (!f) return;
   a.push(foto());
   if (f.width !== lienzo.width || f.height !== lienzo.height) medir(f.width, f.height);
@@ -167,6 +171,7 @@ function dibujarForma(c, a, b, exacta) {
   else c.stroke();
 }
 const aMano = () => herramienta === 'pincel' || herramienta === 'goma';
+const esSeleccion = () => herramienta === 'selrect' || herramienta === 'lazo';
 
 function previsualizar() {
   pctx.clearRect(0, 0, previa.width, previa.height);
@@ -175,6 +180,7 @@ function previsualizar() {
 function elegir(h) {
   if (trazo) return;
   colocar();
+  quitarSeleccion();
   herramienta = h;
   document.querySelectorAll('[data-h]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.h === h));
 }
@@ -189,8 +195,13 @@ mesa.addEventListener('pointerdown', (e) => {
     return;
   }
   const p = punto(e);
+  if (seleccion && pctx.isPointInPath(seleccion.path, p.x, p.y)) {
+    levantar();
+    return empezarArrastre(e);
+  }
+  quitarSeleccion();
   mesa.setPointerCapture(e.pointerId);
-  trazo = { id: e.pointerId, inicio: p, ultimo: p, medio: p, exacta: e.shiftKey };
+  trazo = { id: e.pointerId, inicio: p, ultimo: p, medio: p, exacta: e.shiftKey, puntos: [p] };
   if (aMano()) {
     recordar();
     preparar(ctx);
@@ -199,8 +210,17 @@ mesa.addEventListener('pointerdown', (e) => {
 });
 mesa.addEventListener('pointermove', (e) => {
   if (arrastre?.id === e.pointerId) return arrastrar(e);
+  if (!trazo && !arrastre && seleccion) {
+    const p = punto(e);
+    mesa.style.cursor = pctx.isPointInPath(seleccion.path, p.x, p.y) ? 'move' : '';
+  }
   if (trazo?.id !== e.pointerId) return;
-  if (aMano()) {
+  if (esSeleccion()) {
+    const muestras = e.getCoalescedEvents?.() ?? [];
+    for (const m of muestras.length ? muestras : [e]) trazo.puntos.push(punto(m));
+    trazo.ultimo = trazo.puntos.at(-1);
+    pintarContorno(trazoDeSeleccion());
+  } else if (aMano()) {
     const muestras = e.getCoalescedEvents?.() ?? [];
     for (const m of muestras.length ? muestras : [e]) avanzarPincel(punto(m));
   } else {
@@ -213,6 +233,14 @@ function soltarPuntero(e) {
   if (arrastre?.id === e.pointerId) { arrastre = null; return; }
   if (trazo?.id !== e.pointerId) return;
   const { inicio, ultimo, exacta } = trazo;
+  if (esSeleccion()) {
+    const s = e.type === 'pointerup' && cerrarSeleccion();
+    trazo = null;
+    seleccion = s || null;
+    pintarSeleccion();
+    mostrarAcciones();
+    return;
+  }
   if (aMano()) {
     avanzarPincel(ultimo);
   } else {
@@ -227,13 +255,187 @@ function soltarPuntero(e) {
 mesa.addEventListener('pointerup', soltarPuntero);
 mesa.addEventListener('pointercancel', soltarPuntero);
 
-/* ---------- Imágenes ---------- */
+/* ---------- Selección ---------- */
+/** Contorno del gesto en curso: rectángulo o lazo. */
+function trazoDeSeleccion() {
+  const path = new Path2D();
+  if (herramienta === 'selrect') {
+    const { inicio: a, ultimo: b } = trazo;
+    path.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+  } else {
+    trazo.puntos.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
+    path.closePath();
+  }
+  return path;
+}
+/** Convierte el gesto terminado en selección; null si es demasiado pequeño. */
+function cerrarSeleccion() {
+  const W = lienzo.width, H = lienzo.height;
+  const xs = trazo.puntos.map((p) => p.x).concat(trazo.ultimo.x);
+  const ys = trazo.puntos.map((p) => p.y).concat(trazo.ultimo.y);
+  const x = Math.max(0, Math.floor(Math.min(...xs))), y = Math.max(0, Math.floor(Math.min(...ys)));
+  const w = Math.min(W, Math.ceil(Math.max(...xs))) - x, h = Math.min(H, Math.ceil(Math.max(...ys))) - y;
+  if (w < 2 || h < 2) return null;
+  if (herramienta === 'selrect') {
+    const path = new Path2D();
+    path.rect(x, y, w, h);
+    return { path, x, y, w, h };
+  }
+  // Un lazo casi recto no encierra nada: se descarta si su grosor medio
+  // (área del polígono entre su diagonal) no llega a 2 px.
+  const pts = trazo.puntos;
+  const area = Math.abs(pts.reduce((s, p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    return s + p.x * q.y - q.x * p.y;
+  }, 0)) / 2;
+  if (pts.length < 3 || area < 2 * Math.hypot(w, h)) return null;
+  return { path: trazoDeSeleccion(), x, y, w, h };
+}
+function pintarContorno(path) {
+  pctx.clearRect(0, 0, previa.width, previa.height);
+  pctx.save();
+  const k = 1 / escala;
+  pctx.lineWidth = 1.5 * k;
+  pctx.setLineDash([5 * k, 5 * k]);
+  pctx.strokeStyle = '#fff';
+  pctx.stroke(path);
+  pctx.lineDashOffset = 5 * k;
+  pctx.strokeStyle = '#1d2123';
+  pctx.stroke(path);
+  pctx.restore();
+}
+function pintarSeleccion() {
+  if (seleccion) pintarContorno(seleccion.path);
+  else if (!trazo) pctx.clearRect(0, 0, previa.width, previa.height);
+}
+function quitarSeleccion() {
+  if (!seleccion) return;
+  seleccion = null;
+  mesa.style.cursor = '';
+  pintarSeleccion();
+  mostrarAcciones();
+}
+function seleccionarTodo() {
+  colocar();
+  if (!esSeleccion()) elegir('selrect');
+  const path = new Path2D();
+  path.rect(0, 0, lienzo.width, lienzo.height);
+  seleccion = { path, x: 0, y: 0, w: lienzo.width, h: lienzo.height };
+  pintarSeleccion();
+  mostrarAcciones();
+}
+/*
+ * WebKitGTK aplaza los dibujos: un drawImage entre lienzos puede ejecutarse más tarde y copiar
+ * el origen ya modificado. Leer un píxel del destino obliga a hacer la copia en ese momento.
+ */
+const fijar = (c) => void c.getContext('2d').getImageData(0, 0, 1, 1);
+
+/** Copia lo seleccionado a un lienzo aparte; fuera del lazo queda transparente. */
+function recortar({ path, x, y, w, h }) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const k = c.getContext('2d');
+  k.translate(-x, -y);
+  k.clip(path);
+  k.drawImage(lienzo, 0, 0);
+  fijar(c);
+  return c;
+}
+function rellenarBlanco(path) {
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  ctx.fill(path);
+  ctx.restore();
+}
+/** Separa la selección del lienzo para moverla; su hueco queda en blanco. */
+function levantar() {
+  const s = seleccion;
+  const c = recortar(s);
+  recordar();
+  rellenarBlanco(s.path);
+  crearFlotante(c, s.x, s.y, s.w, s.h, { levantado: true, texto: 'Mueve la selección o estira una esquina' });
+}
+
+function copiar() {
+  let c, x, y;
+  if (flotante) {
+    c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(flotante.w));
+    c.height = Math.max(1, Math.round(flotante.h));
+    c.getContext('2d').drawImage(fuente, 0, 0, c.width, c.height);
+    fijar(c);
+    ({ x, y } = flotante);
+  } else if (seleccion) {
+    c = recortar(seleccion);
+    ({ x, y } = seleccion);
+  } else {
+    return avisar('Selecciona algo con Selección o Lazo para copiarlo');
+  }
+  portapapeles = { lienzo: c, x, y, bytes: -1, fuera: false };
+  $('pegar').disabled = false;
+  avisar('Copiado. Pégalo con Ctrl+V');
+  // Si el sistema lo permite, también queda disponible para otros programas.
+  const copia = portapapeles;
+  c.toBlob(async (blob) => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      copia.bytes = blob.size;
+    } catch {}
+  }, 'image/png');
+}
+function borrar() {
+  if (flotante) return quitarFlotante();
+  if (!seleccion) return avisar('Selecciona algo con Selección o Lazo para borrarlo');
+  recordar();
+  rellenarBlanco(seleccion.path);
+  quitarSeleccion();
+}
+function cortar() {
+  if (!flotante && !seleccion) return avisar('Selecciona algo con Selección o Lazo para cortarlo');
+  copiar();
+  borrar();
+}
+function pegar() {
+  if (trazo) return;
+  if (!portapapeles) return avisar('Copia algo primero');
+  const { lienzo: c } = portapapeles;
+  // Se pega donde estaba el original, siempre dentro del lienzo.
+  const x = Math.max(0, Math.min(portapapeles.x, lienzo.width - c.width));
+  const y = Math.max(0, Math.min(portapapeles.y, lienzo.height - c.height));
+  crearFlotante(c, x, y, c.width, c.height, { texto: 'Mueve lo pegado o estira una esquina' });
+}
+
+/* ---------- Contenido flotante ---------- */
 let arrastre = null;
+const fuente = $('flotanteImg');
+
+function crearFlotante(origen, x, y, w, h, extra) {
+  colocar();
+  quitarSeleccion();
+  fuente.width = origen.naturalWidth || origen.width;
+  fuente.height = origen.naturalHeight || origen.height;
+  fuente.getContext('2d').drawImage(origen, 0, 0);
+  fijar(fuente);
+  flotante = { x, y, w, h, levantado: false, ...extra };
+  $('flotante').hidden = false;
+  pintarFlotante();
+  mostrarAcciones();
+  refrescarHistorial();
+}
+/** La barra inferior muestra solo las acciones que sirven en cada momento. */
+function mostrarAcciones() {
+  const modo = flotante ? 'flotante' : seleccion ? 'seleccion' : null;
+  $('acciones').hidden = !modo;
+  if (!modo) return;
+  $('acciones').querySelectorAll('[data-en]').forEach((b) => (b.hidden = !b.dataset.en.split(' ').includes(modo)));
+  $('accionesTxt').textContent = flotante ? flotante.texto : 'Arrastra la selección para moverla';
+  $('descartar').textContent = flotante?.levantado ? 'Devolver a su sitio' : 'Descartar';
+}
 
 async function insertar(blob, donde) {
   if (trazo) return;
   const url = URL.createObjectURL(blob);
-  const img = $('flotanteImg');
   const nueva = new Image();
   nueva.src = url;
   try {
@@ -242,16 +444,13 @@ async function insertar(blob, donde) {
     URL.revokeObjectURL(url);
     return avisar('No se puede abrir esa imagen. Prueba con PNG, JPG, WebP, GIF o BMP.');
   }
-  colocar();
   const k = Math.min(1, lienzo.width / nueva.naturalWidth, lienzo.height / nueva.naturalHeight);
   const w = nueva.naturalWidth * k, h = nueva.naturalHeight * k;
   const c = donde ?? { x: lienzo.width / 2, y: lienzo.height / 2 };
   const dentro = (v, max) => Math.min(Math.max(0, v), max);
-  img.src = url;
-  flotante = { img: nueva, url, w, h, x: dentro(c.x - w / 2, lienzo.width - w), y: dentro(c.y - h / 2, lienzo.height - h) };
-  $('flotante').hidden = $('acciones').hidden = false;
-  pintarFlotante();
-  refrescarHistorial();
+  crearFlotante(nueva, dentro(c.x - w / 2, lienzo.width - w), dentro(c.y - h / 2, lienzo.height - h), w, h,
+    { texto: 'Mueve la imagen o estira una esquina' });
+  URL.revokeObjectURL(url);
 }
 function pintarFlotante() {
   if (!flotante) return;
@@ -260,22 +459,35 @@ function pintarFlotante() {
     left: x * escala + 'px', top: y * escala + 'px', width: w * escala + 'px', height: h * escala + 'px',
   });
 }
+/** Quita el contenido flotante sin pintarlo. Si era una selección movida, su hueco se queda. */
 function quitarFlotante() {
-  URL.revokeObjectURL(flotante.url);
+  if (!flotante) return;
   flotante = arrastre = null;
-  $('flotante').hidden = $('acciones').hidden = true;
+  fuente.width = fuente.height = 0; // libera memoria
+  $('flotante').hidden = true;
+  mostrarAcciones();
   refrescarHistorial();
 }
 function colocar() {
   if (!flotante) return;
-  recordar();
-  const { img, x, y, w, h } = flotante;
+  // Una selección movida ya guardó el estado al levantarse: colocarla es el mismo paso.
+  if (flotante.levantado) sinExportar = true;
+  else recordar();
+  const { x, y, w, h } = flotante;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, x, y, w, h);
+  ctx.drawImage(fuente, x, y, w, h);
+  fijar(lienzo);
   quitarFlotante();
 }
+/** Cancela: una imagen o lo pegado desaparece; una selección movida vuelve a su sitio. */
 function descartar() {
-  if (flotante) quitarFlotante();
+  if (!flotante) return;
+  const { levantado } = flotante;
+  quitarFlotante();
+  if (levantado) {
+    ctx.putImageData(pasado.pop(), 0, 0);
+    refrescarHistorial();
+  }
 }
 function empezarArrastre(e) {
   mesa.setPointerCapture(e.pointerId);
@@ -302,15 +514,31 @@ function arrastrar(e) {
 }
 $('colocar').onclick = colocar;
 $('descartar').onclick = descartar;
+$('copiar').onclick = copiar;
+$('cortar').onclick = cortar;
+$('borrar').onclick = borrar;
+$('quitarSel').onclick = quitarSeleccion;
+$('pegar').onclick = pegar;
 $('insertar').onclick = () => $('archivo').click();
 $('archivo').onchange = (e) => {
   const [f] = e.target.files;
   if (f) insertar(f);
   e.target.value = '';
 };
+/*
+ * Ctrl+V pega lo último que se copió. Lo copiado aquí se pega en su posición original;
+ * una imagen copiada en otro programa después se inserta centrada.
+ */
+let pegadoPendiente;
+addEventListener('blur', () => portapapeles && (portapapeles.fuera = true));
 addEventListener('paste', (e) => {
+  if (e.target.matches?.('input:not([type=range]):not([type=checkbox])')) return;
+  clearTimeout(pegadoPendiente);
   const f = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
-  if (f) { e.preventDefault(); insertar(f); }
+  e.preventDefault();
+  if (portapapeles && (!f || !portapapeles.fuera || f.size === portapapeles.bytes)) pegar();
+  else if (f) insertar(f);
+  else avisar('No hay ninguna imagen para pegar');
 });
 
 /** Las rutas llegan de Tauri: el WebView no entrega los archivos soltados. */
@@ -370,6 +598,7 @@ $('dlgNuevo').onclose = () => {
   if ($('dlgNuevo').returnValue !== 'ok') return;
   const lado = (id) => Math.min(LADO_MAX, Math.max(1, Math.round(+$(id).value)));
   descartar();
+  quitarSeleccion();
   recordar();
   lienzoBlanco(lado('nAncho'), lado('nAlto'));
 };
@@ -381,7 +610,7 @@ $('dlgNuevo').addEventListener('keydown', (e) => {
   }
 });
 
-const TECLAS = { b: 'pincel', e: 'goma', l: 'linea', r: 'rect', c: 'elipse' };
+const TECLAS = { b: 'pincel', e: 'goma', l: 'linea', r: 'rect', c: 'elipse', s: 'selrect', a: 'lazo' };
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
@@ -392,11 +621,18 @@ addEventListener('keydown', (e) => {
     else if (escribiendo) return;
     else if (k === 'z') { e.preventDefault(); e.shiftKey ? rehacer() : deshacer(); }
     else if (k === 'y') { e.preventDefault(); rehacer(); }
+    else if (k === 'c') { e.preventDefault(); copiar(); }
+    else if (k === 'x') { e.preventDefault(); cortar(); }
+    else if (k === 'a') { e.preventDefault(); seleccionarTodo(); }
+    // Sin preventDefault: si el sistema entrega el evento «paste», él decide; si no, se pega lo copiado aquí.
+    else if (k === 'v') { clearTimeout(pegadoPendiente); pegadoPendiente = setTimeout(pegar, 80); }
     return;
   }
   if (escribiendo) return;
   if (flotante && k === 'enter' && !e.target.matches('button')) colocar();
   else if (flotante && k === 'escape') descartar();
+  else if (seleccion && k === 'escape') quitarSeleccion();
+  else if ((flotante || seleccion) && (k === 'delete' || k === 'backspace')) { e.preventDefault(); borrar(); }
   else if (TECLAS[k] && !e.altKey) elegir(TECLAS[k]);
 });
 // Pulsar o soltar Mayús actualiza la forma sin mover el ratón.

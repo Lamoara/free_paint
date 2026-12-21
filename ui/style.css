@@ -31,7 +31,7 @@ select { height: 33px; padding: 0 8px; border: 1px solid var(--borde); border-ra
 #hoja { position: absolute; background: #fff; box-shadow: 0 2px 14px #0005; }
 #hoja canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #flotante { position: absolute; cursor: move; outline: 1px solid #fff; box-shadow: 0 0 0 2px var(--tinta); }
-#flotante img { width: 100%; height: 100%; display: block; pointer-events: none; }
+#flotante canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #flotante i { position: absolute; width: 16px; height: 16px; margin: -8px; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
 [data-asa=nw] { left: 0; top: 0; cursor: nwse-resize; }
 [data-asa=ne] { left: 100%; top: 0; cursor: nesw-resize; }
@@ -82,8 +82,11 @@ menu { display: flex; justify-content: flex-end; gap: 6px; margin: 20px 0 0; pad
 .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .campos input { margin-top: 4px; padding: 7px; }
 
-@media (max-width: 1120px) {
-  footer { gap: 16px; grid-template-columns: auto 145px minmax(160px, 1fr) auto; }
-  .herramientas button { width: 58px; font-size: 12px; }
+/* En ventanas estrechas las herramientas pasan a dos filas de iconos; el nombre sigue en la ayuda. */
+@media (max-width: 1280px) {
+  footer { gap: 18px; grid-template-columns: auto 145px minmax(160px, 1fr) auto; }
+  .herramientas { display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; }
+  .herramientas button { width: 44px; height: 44px; }
+  .herramientas span { display: none; }
   #muestra { width: 88px; }
 }
